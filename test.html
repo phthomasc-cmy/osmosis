@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YIC2027 氣墊船電路接線與升壓調試模擬器</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      background-color: #060a12;
+      color: #e2e8f0;
+      overflow-x: hidden;
+      user-select: none;
+    }
+    .font-mono-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .bench-panel {
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(51, 65, 85, 0.8);
+    }
+    @keyframes pulseRing {
+      0%, 100% { transform: scale(1); opacity: 0.85; }
+      50% { transform: scale(1.22); opacity: 0.35; }
+    }
+    .pin-pulse {
+      animation: pulseRing 1.5s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 頂部導覽列與快捷實驗按鈕 -->
+  <header class="border-b border-slate-800 bg-slate-900/95 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-400 shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base lg:text-lg font-bold tracking-tight text-white">
+            YIC2027 氣墊船電路接線與升壓調試模擬器
+          </h1>
+          <p class="text-[11px] sm:text-xs text-slate-400">
+            大會單枚 3.7V 充電池 ＋ 雙開關 ＋ HW-183 (MT3608) 升壓板 ＋ 雙 12V 渦輪鼓風機（空載調壓與安全防呆實訓）
+          </p>
+        </div>
+      </div>
+
+      <!-- 快捷接線與操作按鈕 -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="autoWireStep1()" class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-xs font-semibold text-sky-200 transition">
+          1️⃣ 自動接好輸入端(空載)
+        </button>
+        <button onclick="autoWireFullDualSwitch()" class="px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-semibold text-emerald-200 transition">
+          ⚡ 一鍵完成標準雙開關接線
+        </button>
+        <button onclick="clearAllWires()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-300 transition">
+          ✂️ 剪除所有導線
+        </button>
+        <button onclick="resetSafetyTrip()" class="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-xs font-semibold text-amber-200 transition">
+          🔄 重置保護／修復元件
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主工作區 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- 左側 8 欄：互動電路工作台 Canvas + 即時電學儀表板 -->
+    <section class="lg:col-span-8 flex flex-col gap-4">
+
+      <!-- 狀態橫幅與操作提示 -->
+      <div id="statusBanner" class="rounded-2xl p-3 border transition-all bg-slate-900/90 border-slate-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span id="statusIcon" class="text-xl">🔌</span>
+          <div>
+            <div id="statusTitle" class="text-xs sm:text-sm font-bold text-sky-300">請開始接線：點擊任意兩個焊盤／接點即可拉出導線</div>
+            <div id="statusSub" class="text-[11px] text-slate-400">提示：點擊導線中段可單獨剪斷該條導線；點擊開關本體可切換 ON/OFF。</div>
+          </div>
+        </div>
+        <div class="shrink-0 flex items-center gap-2">
+          <span id="wireCountBadge" class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono-num text-slate-300">
+            已接導線: 0 條
+          </span>
+        </div>
+      </div>
+
+      <!-- 互動電路工作台畫布 -->
+      <div class="bench-panel rounded-2xl p-3 shadow-2xl flex flex-col gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs px-1">
+          <div class="flex items-center gap-3">
+            <span class="font-bold text-slate-200">🛠️ 電子實作工作台（點擊接點連線 · 點擊開關撥動 · 點擊萬用錶切換量測點）</span>
+          </div>
+          <div class="flex items-center gap-2 text-[11px]">
+            <span class="inline-flex items-center gap-1 text-rose-400"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>正極 (+)</span>
+            <span class="inline-flex items-center gap-1 text-slate-400"><span class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>負極 (-)</span>
+            <span class="inline-flex items-center gap-1 text-amber-400"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>控制/升壓線</span>
+          </div>
+        </div>
+
+        <div class="relative w-full h-[460px] sm:h-[520px] rounded-xl overflow-hidden border border-slate-800 bg-[#080d18]">
+          <canvas id="benchCanvas" class="w-full h-full block cursor-pointer"></canvas>
+
+          <!-- 右下角浮動電位器微調面板 (方便手機與滑鼠精準調至 12.0V) -->
+          <div class="absolute bottom-3 right-3 bg-slate-900/95 backdrop-blur border border-sky-500/40 rounded-xl p-2.5 shadow-xl flex flex-col gap-1.5 w-[210px]">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-bold text-sky-300">🔵 3296 藍色電位器微調</span>
+              <span id="potRatioDisp" class="font-mono-num text-amber-300 font-bold">目標 12.0V</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="adjustPot(-0.5)" class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 active:scale-95 transition">
+                -0.5V
+              </button>
+              <button onclick="adjustPot(-0.1)" class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-sky-300 active:scale-95 transition">
+                -0.1V
+              </button>
+              <button onclick="adjustPot(0.1)" class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-sky-300 active:scale-95 transition">
+                +0.1V
+              </button>
+              <button onclick="adjustPot(0.5)" class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 active:scale-95 transition">
+                +0.5V
+              </button>
+            </div>
+            <div class="text-[10px] text-slate-400 text-center">也可直接用滑鼠在畫布藍色螺絲上拖曳旋轉</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6 格即時電學與功率負載儀表板 -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div class="bench-panel rounded-xl p-2.5">
+          <div class="text-[11px] text-slate-400">電池輸入電壓 V<sub>in</sub></div>
+          <div class="text-base font-bold font-mono-num text-rose-300"><span id="valVin">3.70</span> <span class="text-xs font-normal text-slate-500">V</span></div>
+        </div>
+        <div class="bench-panel rounded-xl p-2.5">
+          <div class="text-[11px] text-slate-400">升壓輸出電壓 V<sub>out</sub></div>
+          <div class="text-base font-bold font-mono-num text-amber-300"><span id="valVout">0.00</span> <span class="text-xs font-normal text-slate-500">V</span></div>
+        </div>
+        <div class="bench-panel rounded-xl p-2.5">
+          <div class="text-[11px] text-slate-400">風扇總電流 I<sub>out</sub></div>
+          <div class="text-base font-bold font-mono-num text-sky-300"><span id="valIout">0.00</span> <span class="text-xs font-normal text-slate-500">A</span></div>
+        </div>
+        <div class="bench-panel rounded-xl p-2.5">
+          <div class="text-[11px] text-slate-400">電池端電流 I<sub>in</sub> (上限2A)</div>
+          <div class="text-base font-bold font-mono-num text-purple-300"><span id="valIin">0.00</span> <span class="text-xs font-normal text-slate-500">A</span></div>
+        </div>
+        <div class="bench-panel rounded-xl p-2.5">
+          <div class="text-[11px] text-slate-400">系統總功率 P</div>
+          <div class="text-base font-bold font-mono-num text-emerald-300"><span id="valPower">0.00</span> <span class="text-xs font-normal text-slate-500">W</span></div>
+        </div>
+        <div class="bench-panel rounded-xl p-2.5">
+          <div class="text-[11px] text-slate-400">風扇運轉狀態</div>
+          <div id="valFanState" class="text-xs font-bold text-slate-400 mt-1">未通電待機</div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- 右側 4 欄：實戰 SOP 步驟引導與萬用錶控制 -->
+    <aside class="lg:col-span-4 flex flex-col gap-4">
+
+      <!-- 萬用錶探針測量切換卡 -->
+      <div class="bench-panel rounded-2xl p-4 shadow-xl space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+          <h2 class="text-sm font-bold text-amber-400">📟 數位萬用錶（Multimeter）量測控制</h2>
+          <span class="text-[11px] text-slate-400">DC 20V 檔位</span>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
+          <div>
+            <div class="text-[11px] text-slate-400">當前紅黑表筆接觸點：</div>
+            <div id="meterProbeLabel" class="text-xs font-bold text-sky-300 mt-0.5">升壓板輸出端 (OUT+ / OUT-)</div>
+          </div>
+          <div class="bg-[#18261d] border border-emerald-500/40 rounded-lg px-3 py-1.5 text-right">
+            <div id="meterLcd" class="font-mono-num text-xl font-extrabold text-emerald-400 tracking-wider">0.00 V</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <button id="btnProbeOut" onclick="setMeterProbe('OUT')" class="py-2 px-2 rounded-xl bg-sky-500/20 border border-sky-400 text-xs font-bold text-sky-200 transition">
+            量測 OUT±
+          </button>
+          <button id="btnProbeVin" onclick="setMeterProbe('VIN')" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-300 transition">
+            量測 VIN±
+          </button>
+          <button id="btnProbeBat" onclick="setMeterProbe('BAT')" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-300 transition">
+            量測電池端
+          </button>
+        </div>
+      </div>
+
+      <!-- 4 步驟實戰焊接與調壓 SOP 檢查清單 -->
+      <div class="bench-panel rounded-2xl p-4 shadow-xl space-y-3 flex-1">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+          <h2 class="text-sm font-bold text-white">📋 實戰接線與調壓 SOP 檢核表</h2>
+          <span id="sopProgressBadge" class="px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 text-[11px] font-bold font-mono-num">0 / 4 完成</span>
+        </div>
+
+        <div class="space-y-2.5 text-xs">
+          <!-- Step 1 -->
+          <div id="sopCard1" class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 transition">
+            <div class="flex items-center justify-between font-bold">
+              <span class="text-slate-200">步驟 1：連接電池與總開關至輸入端</span>
+              <span id="sopBadge1" class="text-slate-500">⬜ 待完成</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1 leading-relaxed">
+              將<strong class="text-rose-300">電池 (+)</strong> 接至 <strong class="text-amber-300">總開關腳 1</strong>，<strong>總開關腳 2</strong> 接至升壓板 <strong class="text-rose-300">VIN+</strong>；將<strong class="text-slate-200">電池 (-)</strong> 直接接至 <strong class="text-slate-200">VIN-</strong>。
+            </p>
+          </div>
+
+          <!-- Step 2 -->
+          <div id="sopCard2" class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 transition">
+            <div class="flex items-center justify-between font-bold">
+              <span class="text-slate-200">步驟 2：開啟總開關，空載調壓至 12.0V</span>
+              <span id="sopBadge2" class="text-slate-500">⬜ 待完成</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1 leading-relaxed">
+              <strong>先不要接風扇！</strong>點擊總開關切至 <span class="text-emerald-300 font-bold">ON</span>，觀察萬用錶 <code class="text-sky-300">OUT±</code> 讀數，微調藍色電位器至 <strong class="text-amber-300">11.8V ~ 12.2V</strong>。
+            </p>
+          </div>
+
+          <!-- Step 3 -->
+          <div id="sopCard3" class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 transition">
+            <div class="flex items-center justify-between font-bold">
+              <span class="text-slate-200">步驟 3：斷電並聯接上兩顆 12V 渦輪扇</span>
+              <span id="sopBadge3" class="text-slate-500">⬜ 待完成</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1 leading-relaxed">
+              先將總開關切至 <span class="text-rose-300 font-bold">OFF</span>，將<strong>升力扇</strong>與<strong>推進扇</strong>（可經推進獨立開關）的紅線(+)並聯接至 <code class="text-rose-300">OUT+</code>，黑線(-)並聯接至 <code class="text-slate-200">OUT-</code>。
+            </p>
+          </div>
+
+          <!-- Step 4 -->
+          <div id="sopCard4" class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 transition">
+            <div class="flex items-center justify-between font-bold">
+              <span class="text-slate-200">步驟 4：雙開關通電測試雙風扇全速運轉</span>
+              <span id="sopBadge4" class="text-slate-500">⬜ 待完成</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1 leading-relaxed">
+              開啟總開關讓升力扇建立氣墊，再開啟推進扇獨立開關，確認兩顆渦輪扇均穩定運轉且輸入電流在安全範圍內。
+            </p>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. 元件焊盤座標與電路拓撲狀態定義 (設計基準座標系 860 x 520)
+    // =========================================================================
+    const BASE_W = 860;
+    const BASE_H = 520;
+
+    // 焊盤 / 接線端點定義
+    const PINS = [
+      // 1. 大會單枚 3.7V 充電池
+      { id: 'BAT_P', label: '電池 +', polarity: '+', x: 115, y: 155, group: 'BAT' },
+      { id: 'BAT_N', label: '電池 -', polarity: '-', x: 115, y: 245, group: 'BAT' },
+
+      // 2. 總電源開關 (串聯在主正極線上)
+      { id: 'SW1_A', label: '總開關 1', polarity: '+', x: 255, y: 120, group: 'SW1' },
+      { id: 'SW1_B', label: '總開關 2', polarity: '+', x: 335, y: 120, group: 'SW1' },
+
+      // 3. HW-183 (MT3608) 升壓模組四個焊盤
+      { id: 'VIN_P', label: 'VIN+', polarity: '+', x: 435, y: 165, group: 'BOOST' },
+      { id: 'VIN_N', label: 'VIN-', polarity: '-', x: 435, y: 245, group: 'BOOST' },
+      { id: 'OUT_P', label: 'OUT+', polarity: '+', x: 585, y: 165, group: 'BOOST' },
+      { id: 'OUT_N', label: 'OUT-', polarity: '-', x: 585, y: 245, group: 'BOOST' },
+
+      // 4. 推進風扇獨立開關 (可選串聯在推進扇正極線上)
+      { id: 'SW2_A', label: '推進開關 1', polarity: '+', x: 650, y: 285, group: 'SW2' },
+      { id: 'SW2_B', label: '推進開關 2', polarity: '+', x: 725, y: 285, group: 'SW2' },
+
+      // 5. 升力渦輪鼓風機 (12V 5020 Lift Blower)
+      { id: 'LIFT_P', label: '升力扇 紅(+)', polarity: '+', x: 720, y: 105, group: 'LIFT' },
+      { id: 'LIFT_N', label: '升力扇 黑(-)', polarity: '-', x: 720, y: 155, group: 'LIFT' },
+
+      // 6. 推進渦輪鼓風機 (12V 5020 Thrust Blower)
+      { id: 'THRUST_P', label: '推進扇 紅(+)', polarity: '+', x: 755, y: 365, group: 'THRUST' },
+      { id: 'THRUST_N', label: '推進扇 黑(-)', polarity: '-', x: 755, y: 415, group: 'THRUST' }
+    ];
+
+    // 導線集合: { id, from, to, color }
+    let wires = [];
+    let selectedPinId = null;
+    let hoverPinId = null;
+    let hoverWireId = null;
+    let mousePos = { x: 0, y: 0 };
+
+    // 開關、電位器與萬用錶狀態
+    const state = {
+      sw1On: false,          // 總電源開關
+      sw2On: false,          // 推進風扇獨立開關
+      targetVout: 5.2,       // 電位器設定的空載升壓目標電壓 (預設出廠約 5.2V，需手動調至 12.0V)
+      potAngle: 0,           // 藍色螺絲視覺旋轉角度
+      meterProbe: 'OUT',     // 'OUT' | 'VIN' | 'BAT'
+      // 異常保護與故障旗標
+      faultType: null,       // 'SHORT_BAT' | 'SHORT_OUT' | 'REVERSE_VIN' | 'REVERSE_FAN' | 'OVERVOLT_FAN' | 'OVERCURRENT'
+      faultMsg: '',
+      // 實時電學計算值
+      vinActual: 0,
+      voutActual: 0,
+      iLift: 0,
+      iThrust: 0,
+      iOutTotal: 0,
+      iInBat: 0,
+      powerW: 0,
+      liftSpinning: false,
+      thrustSpinning: false,
+      liftBladeAngle: 0,
+      thrustBladeAngle: 0,
+      // SOP 步驟完成紀錄
+      sop1Done: false,
+      sop2Done: false,
+      sop3Done: false,
+      sop4Done: false,
+      tuned12VWhileNoLoad: false
+    };
+
+    const canvas = document.getElementById('benchCanvas');
+    const ctx = canvas.getContext('2d');
+    let isDraggingPot = false;
+    let lastPotDragX = 0;
+
+    // 氣流與火花粒子
+    const particles = [];
+
+    // =========================================================================
+    // 2. 響應式畫布座標轉換
+    // =========================================================================
+    function resizeCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function getScaleTransform() {
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.width / dpr;
+      const h = canvas.height / dpr;
+      const scale = Math.min(w / BASE_W, h / BASE_H);
+      const offsetX = (w - BASE_W * scale) * 0.5;
+      const offsetY = (h - BASE_H * scale) * 0.5;
+      return { scale, offsetX, offsetY, w, h };
+    }
+
+    function clientToBase(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      const { scale, offsetX, offsetY } = getScaleTransform();
+      return {
+        x: (px - offsetX) / scale,
+        y: (py - offsetY) / scale
+      };
+    }
+
+    // =========================================================================
+    // 3. 並查集 (Union-Find) 連通性與電路拓撲求解器
+    // =========================================================================
+    function buildConnectivity() {
+      const parent = {};
+      PINS.forEach(p => { parent[p.id] = p.id; });
+
+      function find(a) {
+        while (parent[a] !== a) {
+          parent[a] = parent[parent[a]];
+          a = parent[a];
+        }
+        return a;
+      }
+      function union(a, b) {
+        const ra = find(a);
+        const rb = find(b);
+        if (ra !== rb) parent[ra] = rb;
+      }
+
+      // 合併所有導線
+      wires.forEach(w => union(w.from, w.to));
+
+      // 若開關閉合 (ON)，合併開關兩端接點
+      if (state.sw1On) union('SW1_A', 'SW1_B');
+      if (state.sw2On) union('SW2_A', 'SW2_B');
+
+      return {
+        connected: (a, b) => find(a) === find(b)
+      };
+    }
+
+    function evaluateCircuit() {
+      const net = buildConnectivity();
+
+      // 重置瞬時電學值
+      state.vinActual = 0;
+      state.voutActual = 0;
+      state.iLift = 0;
+      state.iThrust = 0;
+      state.iOutTotal = 0;
+      state.iInBat = 0;
+      state.powerW = 0;
+      state.liftSpinning = false;
+      state.thrustSpinning = false;
+
+      // 若已有鎖定故障（例如短路或燒毀），保持警報直到按重置
+      if (state.faultType) return;
+
+      // 1. 檢查電池正負極是否直接短路
+      if (net.connected('BAT_P', 'BAT_N')) {
+        triggerFault('SHORT_BAT', '💥 嚴重短路警報！電池正極 (+) 與負極 (-) 被直接連通（檢查是否把開關跨接在正負極之間），現實中會瞬間發燙起火！');
+        return;
+      }
+
+      // 2. 檢查升壓板輸入端極性是否接反
+      if (net.connected('BAT_P', 'VIN_N') || net.connected('BAT_N', 'VIN_P')) {
+        triggerFault('REVERSE_VIN', '🔥 極性接反警報！電池正負極與升壓板 VIN+ / VIN- 接反，MT3608 升壓晶片已燒毀！');
+        return;
+      }
+
+      // 3. 檢查升壓板輸出端 OUT+ 與 OUT- 是否直接短路
+      if (net.connected('OUT_P', 'OUT_N')) {
+        triggerFault('SHORT_OUT', '⚡ 輸出端短路！升壓板 OUT+ 與 OUT- 被導線直接短接，請剪除誤接導線後重置。');
+        return;
+      }
+
+      // 4. 檢查輸入迴路是否完整接通 (BAT_P -> VIN_P 且 BAT_N -> VIN_N)
+      const vinPlusOk = net.connected('BAT_P', 'VIN_P');
+      const vinMinusOk = net.connected('BAT_N', 'VIN_N');
+
+      // 檢查 SOP 步驟 1（即使開關還沒開，只要把電池經 SW1 接到 VIN+，且 BAT_N 接到 VIN- 即達成接線）
+      const sw1Wired = (net.connected('BAT_P', 'SW1_A') && net.connected('SW1_B', 'VIN_P')) ||
+                       (net.connected('BAT_P', 'SW1_B') && net.connected('SW1_A', 'VIN_P'));
+      state.sop1Done = sw1Wired && vinMinusOk;
+
+      if (vinPlusOk && vinMinusOk) {
+        state.vinActual = 3.70;
+        // 升壓電路特性：輸出電壓不低於輸入電壓 (扣二極體壓降約 3.5V)
+        const effectiveTarget = Math.max(3.5, state.targetVout);
+        state.voutActual = effectiveTarget;
+      }
+
+      // 5. 檢查兩顆 12V 渦輪鼓風機連接狀態與極性
+      const liftConnectedNormal = net.connected('OUT_P', 'LIFT_P') && net.connected('OUT_N', 'LIFT_N');
+      const liftConnectedReverse = net.connected('OUT_P', 'LIFT_N') || net.connected('OUT_N', 'LIFT_P');
+
+      const thrustConnectedNormal = net.connected('OUT_P', 'THRUST_P') && net.connected('OUT_N', 'THRUST_N');
+      const thrustConnectedReverse = net.connected('OUT_P', 'THRUST_N') || net.connected('OUT_N', 'THRUST_P');
+
+      // 檢查物理接線是否已把兩顆風扇並聯掛上（包含推進開關無論 ON/OFF）
+      const netOff = (() => {
+        const p = {};
+        PINS.forEach(pin => { p[pin.id] = pin.id; });
+        const f = a => { while (p[a] !== a) { p[a] = p[p[a]]; a = p[a]; } return a; };
+        const u = (a, b) => { const ra = f(a), rb = f(b); if (ra !== rb) p[ra] = rb; };
+        wires.forEach(w => u(w.from, w.to));
+        return (a, b) => f(a) === f(b);
+      })();
+
+      const hasAnyFanAttached = netOff('LIFT_P', 'OUT_P') || netOff('LIFT_N', 'OUT_N') ||
+                                netOff('THRUST_P', 'OUT_P') || netOff('THRUST_N', 'OUT_N');
+
+      // SOP 步驟 2：在未接風扇（空載）狀態下，開啟總開關並將輸出調至 11.8V ~ 12.2V
+      if (!hasAnyFanAttached && state.voutActual >= 11.8 && state.voutActual <= 12.2) {
+        state.tuned12VWhileNoLoad = true;
+      }
+      state.sop2Done = state.tuned12VWhileNoLoad;
+
+      // 檢查風扇接反（通電時才燒毀）
+      if (state.voutActual > 1.0 && (liftConnectedReverse || thrustConnectedReverse)) {
+        triggerFault('REVERSE_FAN', '⚠️ 風扇紅黑線接反！12V 無刷渦輪鼓風機正負極接反會損壞內部霍爾驅動晶片。');
+        return;
+      }
+
+      // 6. 計算負載電流與轉速 (12V 5020 渦輪扇額定 12V 時約 0.22A)
+      if (state.voutActual > 1.0) {
+        // 過壓燒毀檢查 (> 15.5V 接上 12V 風扇)
+        if ((liftConnectedNormal || thrustConnectedNormal) && state.voutActual > 15.5) {
+          triggerFault('OVERVOLT_FAN', `🔥 過壓燒毀警告！輸出電壓高達 ${state.voutActual.toFixed(1)}V（超過 12V 風扇耐壓上限），風扇線圈過熱冒煙！`);
+          return;
+        }
+
+        const vRatio = state.voutActual / 12.0;
+        if (liftConnectedNormal) {
+          state.iLift = 0.22 * vRatio;
+          state.liftSpinning = state.voutActual >= 5.0; // 低於 5V 難以克服啟動轉矩
+        }
+        if (thrustConnectedNormal) {
+          state.iThrust = 0.22 * vRatio;
+          state.thrustSpinning = state.voutActual >= 5.0;
+        }
+
+        state.iOutTotal = state.iLift + state.iThrust;
+        state.powerW = state.voutActual * state.iOutTotal;
+
+        // 計算電池端輸入電流 I_in = (P_out / 效率 0.92) / V_in + 靜態電流 0.015A
+        const efficiency = 0.92;
+        state.iInBat = (state.powerW / efficiency) / state.vinActual + 0.015;
+
+        // 負載下電池內阻造成輕微壓降
+        state.vinActual = Math.max(3.1, 3.70 - state.iInBat * 0.14);
+
+        // 若輸入電流超過 2.2A 觸發過流保護
+        if (state.iInBat > 2.2) {
+          triggerFault('OVERCURRENT', `⚡ 過流保護觸發！電池端電流達 ${state.iInBat.toFixed(2)}A（超過 HW-183 升壓板 2A 安全上限），請調低輸出電壓。`);
+          return;
+        }
+      }
+
+      // 檢查 SOP 步驟 3 與 4
+      const liftWiredCorrectly = netOff('OUT_P', 'LIFT_P') && netOff('OUT_N', 'LIFT_N');
+      const thrustWiredViaSw2 = ((netOff('OUT_P', 'SW2_A') && netOff('SW2_B', 'THRUST_P')) ||
+                                 (netOff('OUT_P', 'SW2_B') && netOff('SW2_A', 'THRUST_P'))) &&
+                                netOff('OUT_N', 'THRUST_N');
+      const thrustWiredDirect = netOff('OUT_P', 'THRUST_P') && netOff('OUT_N', 'THRUST_N');
+
+      state.sop3Done = state.sop1Done && liftWiredCorrectly && (thrustWiredViaSw2 || thrustWiredDirect);
+      state.sop4Done = state.sop3Done && state.liftSpinning && state.thrustSpinning &&
+                       state.voutActual >= 11.5 && state.voutActual <= 12.6;
+    }
+
+    function triggerFault(type, msg) {
+      state.faultType = type;
+      state.faultMsg = msg;
+      state.vinActual = 0;
+      state.voutActual = 0;
+      state.iLift = 0;
+      state.iThrust = 0;
+      state.iOutTotal = 0;
+      state.iInBat = 0;
+      state.powerW = 0;
+      state.liftSpinning = false;
+      state.thrustSpinning = false;
+
+      // 生成火花粒子
+      for (let i = 0; i < 28; i++) {
+        particles.push({
+          kind: 'spark',
+          x: 490 + (Math.random() - 0.5) * 140,
+          y: 200 + (Math.random() - 0.5) * 90,
+          vx: (Math.random() - 0.5) * 240,
+          vy: (Math.random() - 0.5) * 240 - 60,
+          life: 1.0
+        });
+      }
+    }
+
+    function resetSafetyTrip() {
+      state.faultType = null;
+      state.faultMsg = '';
+      if (state.targetVout > 13.0) {
+        state.targetVout = 12.0;
+      }
+      evaluateCircuit();
+      updateUI();
+    }
+
+    // =========================================================================
+    // 4. 快捷接線示範與電位器微調操作
+    // =========================================================================
+    function addWire(fromId, toId) {
+      if (fromId === toId) return;
+      // 檢查是否已存在相同導線
+      const exists = wires.some(w =>
+        (w.from === fromId && w.to === toId) || (w.from === toId && w.to === fromId)
+      );
+      if (exists) return;
+
+      const pFrom = PINS.find(p => p.id === fromId);
+      const pTo = PINS.find(p => p.id === toId);
+      let color = '#fbbf24'; // 預設琥珀色控制線
+      if (pFrom.polarity === '+' && pTo.polarity === '+') color = '#f43f5e'; // 紅線正極
+      if (pFrom.polarity === '-' && pTo.polarity === '-') color = '#94a3b8'; // 灰黑線負極
+
+      wires.push({
+        id: 'W_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        from: fromId,
+        to: toId,
+        color
+      });
+    }
+
+    function autoWireStep1() {
+      resetSafetyTrip();
+      wires = [];
+      state.sw1On = false;
+      state.sw2On = false;
+      state.targetVout = 5.2;
+      state.tuned12VWhileNoLoad = false;
+      setMeterProbe('OUT');
+
+      // 電池正極 -> 總開關 -> VIN+ ; 電池負極 -> VIN-
+      addWire('BAT_P', 'SW1_A');
+      addWire('SW1_B', 'VIN_P');
+      addWire('BAT_N', 'VIN_N');
+
+      evaluateCircuit();
+      updateUI();
+    }
+
+    function autoWireFullDualSwitch() {
+      resetSafetyTrip();
+      wires = [];
+      state.sw1On = false;
+      state.sw2On = false;
+      state.targetVout = 12.0;
+      state.tuned12VWhileNoLoad = true;
+      setMeterProbe('OUT');
+
+      // 1. 輸入迴路
+      addWire('BAT_P', 'SW1_A');
+      addWire('SW1_B', 'VIN_P');
+      addWire('BAT_N', 'VIN_N');
+
+      // 2. 升力扇並聯至 OUT+ / OUT-
+      addWire('OUT_P', 'LIFT_P');
+      addWire('OUT_N', 'LIFT_N');
+
+      // 3. 推進扇經獨立開關 SW2 並聯至 OUT+ / OUT-
+      addWire('OUT_P', 'SW2_A');
+      addWire('SW2_B', 'THRUST_P');
+      addWire('OUT_N', 'THRUST_N');
+
+      // 自動開啟總開關與推進開關展示全速運轉
+      state.sw1On = true;
+      state.sw2On = true;
+
+      evaluateCircuit();
+      updateUI();
+    }
+
+    function clearAllWires() {
+      resetSafetyTrip();
+      wires = [];
+      selectedPinId = null;
+      state.sw1On = false;
+      state.sw2On = false;
+      state.tuned12VWhileNoLoad = false;
+      evaluateCircuit();
+      updateUI();
+    }
+
+    function adjustPot(deltaV) {
+      state.targetVout = Math.max(3.7, Math.min(20.0, Math.round((state.targetVout + deltaV) * 10) / 10));
+      state.potAngle += deltaV * 1.4;
+      evaluateCircuit();
+      updateUI();
+    }
+
+    function setMeterProbe(target) {
+      state.meterProbe = target;
+      document.getElementById('btnProbeOut').className = target === 'OUT'
+        ? 'py-2 px-2 rounded-xl bg-sky-500/20 border border-sky-400 text-xs font-bold text-sky-200 transition'
+        : 'py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-300 transition';
+      document.getElementById('btnProbeVin').className = target === 'VIN'
+        ? 'py-2 px-2 rounded-xl bg-sky-500/20 border border-sky-400 text-xs font-bold text-sky-200 transition'
+        : 'py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-300 transition';
+      document.getElementById('btnProbeBat').className = target === 'BAT'
+        ? 'py-2 px-2 rounded-xl bg-sky-500/20 border border-sky-400 text-xs font-bold text-sky-200 transition'
+        : 'py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-300 transition';
+      updateUI();
+    }
+
+    // =========================================================================
+    // 5. 畫布滑鼠／觸控點擊互動（接線、剪線、撥開關、拖曳電位器）
+    // =========================================================================
+    function getPinAt(pt) {
+      for (const p of PINS) {
+        if (Math.hypot(pt.x - p.x, pt.y - p.y) <= 17) return p;
+      }
+      return null;
+    }
+
+    // 計算點到二次貝茲曲線的近似最短距離（用於點擊剪線）
+    function getWireAt(pt) {
+      for (let i = wires.length - 1; i >= 0; i--) {
+        const w = wires[i];
+        const p1 = PINS.find(p => p.id === w.from);
+        const p2 = PINS.find(p => p.id === w.to);
+        const cx = (p1.x + p2.x) * 0.5;
+        const cy = Math.max(p1.y, p2.y) + 32;
+        for (let t = 0.12; t <= 0.88; t += 0.08) {
+          const bx = (1 - t) * (1 - t) * p1.x + 2 * (1 - t) * t * cx + t * t * p2.x;
+          const by = (1 - t) * (1 - t) * p1.y + 2 * (1 - t) * t * cy + t * t * p2.y;
+          if (Math.hypot(pt.x - bx, pt.y - by) <= 11) return w;
+        }
+      }
+      return null;
+    }
+
+    function handleCanvasDown(clientX, clientY) {
+      const pt = clientToBase(clientX, clientY);
+
+      // 1. 檢查是否點擊藍色電位器區域 (x: 525~565, y: 175~215)
+      if (pt.x >= 522 && pt.x <= 568 && pt.y >= 172 && pt.y <= 218) {
+        isDraggingPot = true;
+        lastPotDragX = pt.x;
+        return;
+      }
+
+      // 2. 檢查是否點擊某個焊盤接點
+      const clickedPin = getPinAt(pt);
+      if (clickedPin) {
+        if (!selectedPinId) {
+          selectedPinId = clickedPin.id;
+        } else if (selectedPinId === clickedPin.id) {
+          selectedPinId = null;
+        } else {
+          addWire(selectedPinId, clickedPin.id);
+          selectedPinId = null;
+          evaluateCircuit();
+        }
+        updateUI();
+        return;
+      }
+
+      // 若正在拉線時點空白處，取消選取
+      if (selectedPinId) {
+        selectedPinId = null;
+        updateUI();
+        return;
+      }
+
+      // 3. 檢查是否點擊總開關 SW1 本體 (x: 245~345, y: 65~108)
+      if (pt.x >= 245 && pt.x <= 345 && pt.y >= 62 && pt.y <= 110) {
+        state.sw1On = !state.sw1On;
+        evaluateCircuit();
+        updateUI();
+        return;
+      }
+
+      // 4. 檢查是否點擊推進開關 SW2 本體 (x: 640~735, y: 230~274)
+      if (pt.x >= 640 && pt.x <= 735 && pt.y >= 228 && pt.y <= 275) {
+        state.sw2On = !state.sw2On;
+        evaluateCircuit();
+        updateUI();
+        return;
+      }
+
+      // 5. 檢查是否點擊導線中段進行剪除
+      const clickedWire = getWireAt(pt);
+      if (clickedWire) {
+        wires = wires.filter(w => w.id !== clickedWire.id);
+        hoverWireId = null;
+        evaluateCircuit();
+        updateUI();
+      }
+    }
+
+    function handleCanvasMove(clientX, clientY) {
+      const pt = clientToBase(clientX, clientY);
+      mousePos = pt;
+
+      if (isDraggingPot) {
+        const dx = pt.x - lastPotDragX;
+        if (Math.abs(dx) >= 2) {
+          adjustPot(dx * 0.08);
+          lastPotDragX = pt.x;
+        }
+        return;
+      }
+
+      const p = getPinAt(pt);
+      hoverPinId = p ? p.id : null;
+      hoverWireId = (!p && !selectedPinId) ? getWireAt(pt)?.id : null;
+    }
+
+    canvas.addEventListener('mousedown', e => handleCanvasDown(e.clientX, e.clientY));
+    window.addEventListener('mousemove', e => handleCanvasMove(e.clientX, e.clientY));
+    window.addEventListener('mouseup', () => { isDraggingPot = false; });
+
+    canvas.addEventListener('touchstart', e => {
+      if (e.touches.length > 0) {
+        handleCanvasMove(e.touches[0].clientX, e.touches[0].clientY);
+        handleCanvasDown(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: true });
+    window.addEventListener('touchmove', e => {
+      if (isDraggingPot && e.touches.length > 0) {
+        handleCanvasMove(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: true });
+    window.addEventListener('touchend', () => { isDraggingPot = false; });
+
+    // =========================================================================
+    // 6. 更新儀表板、萬用錶讀數與 SOP 檢核表 UI
+    // =========================================================================
+    function updateUI() {
+      document.getElementById('wireCountBadge').textContent = `已接導線: ${wires.length} 條`;
+      document.getElementById('potRatioDisp').textContent = `目標 ${state.targetVout.toFixed(1)}V`;
+
+      // 更新 6 格電學數值
+      document.getElementById('valVin').textContent = state.vinActual.toFixed(2);
+      document.getElementById('valVout').textContent = state.voutActual.toFixed(2);
+      document.getElementById('valIout').textContent = state.iOutTotal.toFixed(2);
+      document.getElementById('valIin').textContent = state.iInBat.toFixed(2);
+      document.getElementById('valPower').textContent = state.powerW.toFixed(2);
+
+      const fanStateEl = document.getElementById('valFanState');
+      if (state.faultType) {
+        fanStateEl.textContent = '⚠️ 異常停機';
+        fanStateEl.className = 'text-xs font-bold text-rose-400 mt-1';
+      } else if (state.liftSpinning && state.thrustSpinning) {
+        fanStateEl.textContent = '🚀 雙扇全速運轉';
+        fanStateEl.className = 'text-xs font-bold text-emerald-400 mt-1';
+      } else if (state.liftSpinning) {
+        fanStateEl.textContent = '🛸 僅升力扇運轉';
+        fanStateEl.className = 'text-xs font-bold text-sky-400 mt-1';
+      } else if (state.thrustSpinning) {
+        fanStateEl.textContent = '💨 僅推進扇運轉';
+        fanStateEl.className = 'text-xs font-bold text-amber-400 mt-1';
+      } else {
+        fanStateEl.textContent = '未通電待機';
+        fanStateEl.className = 'text-xs font-bold text-slate-400 mt-1';
+      }
+
+      // 更新萬用錶顯示
+      const probeLabelEl = document.getElementById('meterProbeLabel');
+      const meterLcdEl = document.getElementById('meterLcd');
+      if (state.meterProbe === 'OUT') {
+        probeLabelEl.textContent = '升壓板輸出端 (OUT+ / OUT-)';
+        meterLcdEl.textContent = `${state.voutActual.toFixed(2)} V`;
+      } else if (state.meterProbe === 'VIN') {
+        probeLabelEl.textContent = '升壓板輸入端 (VIN+ / VIN-)';
+        meterLcdEl.textContent = `${state.vinActual.toFixed(2)} V`;
+      } else {
+        probeLabelEl.textContent = '大會單枚鋰電池兩端 (BAT±)';
+        const batV = state.faultType === 'SHORT_BAT' ? 0.0 : (state.vinActual > 0 ? state.vinActual : 3.70);
+        meterLcdEl.textContent = `${batV.toFixed(2)} V`;
+      }
+
+      // 更新頂部狀態與警報橫幅
+      const banner = document.getElementById('statusBanner');
+      const icon = document.getElementById('statusIcon');
+      const title = document.getElementById('statusTitle');
+      const sub = document.getElementById('statusSub');
+
+      if (state.faultType) {
+        banner.className = 'rounded-2xl p-3 border transition-all bg-rose-500/20 border-rose-500 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2';
+        icon.textContent = '🚨';
+        title.className = 'text-xs sm:text-sm font-bold text-rose-300';
+        title.textContent = state.faultMsg;
+        sub.textContent = '請點擊導線剪除錯誤連線後，按右上角「🔄 重置保護／修復元件」恢復測試。';
+      } else if (selectedPinId) {
+        const pinObj = PINS.find(p => p.id === selectedPinId);
+        banner.className = 'rounded-2xl p-3 border transition-all bg-sky-500/15 border-sky-400 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2';
+        icon.textContent = '📍';
+        title.className = 'text-xs sm:text-sm font-bold text-sky-300';
+        title.textContent = `已選取起點【${pinObj.label}】— 請點擊另一個目標焊盤完成連線`;
+        sub.textContent = '若想取消連線，再次點擊同一個接點或點擊工作台空白處即可。';
+      } else if (state.sop4Done) {
+        banner.className = 'rounded-2xl p-3 border transition-all bg-emerald-500/15 border-emerald-400 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2';
+        icon.textContent = '✅';
+        title.className = 'text-xs sm:text-sm font-bold text-emerald-300';
+        title.textContent = '調試大成功！雙開關控制與 12.0V 雙渦輪鼓風機並聯供電完全正常！';
+        sub.textContent = `目前電池端電流 ${state.iInBat.toFixed(2)}A（安全低於 2A 上限），可直接照此電路焊接實物。`;
+      } else {
+        banner.className = 'rounded-2xl p-3 border transition-all bg-slate-900/90 border-slate-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2';
+        icon.textContent = '🔌';
+        title.className = 'text-xs sm:text-sm font-bold text-slate-200';
+        title.textContent = '點擊任意兩個焊盤接點連線；點擊開關撥動通斷；先空載調壓至 12.0V 再接風扇';
+        sub.textContent = '提示：將滑鼠移到已接導線上並點擊可單獨剪斷該條導線。';
+      }
+
+      // 更新 4 步驟 SOP 檢核卡
+      const sops = [state.sop1Done, state.sop2Done, state.sop3Done, state.sop4Done];
+      const doneCount = sops.filter(Boolean).length;
+      document.getElementById('sopProgressBadge').textContent = `${doneCount} / 4 完成`;
+
+      sops.forEach((done, idx) => {
+        const card = document.getElementById(`sopCard${idx + 1}`);
+        const badge = document.getElementById(`sopBadge${idx + 1}`);
+        if (done) {
+          card.className = 'p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/40 transition';
+          badge.textContent = '✅ 已完成';
+          badge.className = 'text-emerald-400 font-bold';
+        } else {
+          card.className = 'p-3 rounded-xl bg-slate-950/80 border border-slate-800 transition';
+          badge.textContent = '⬜ 待完成';
+          badge.className = 'text-slate-500';
+        }
+      });
+    }
+
+    // =========================================================================
+    // 7. 實體感硬體繪製（電池、撥動開關、HW-183 升壓板、雙渦輪風扇、導線）
+    // =========================================================================
+    function drawBattery() {
+      // 大會單枚 3.7V 鋰充電池 (x: 35~115, y: 125~275)
+      ctx.save();
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(36, 128, 72, 144, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // 正極凸帽
+      ctx.fillStyle = '#f43f5e';
+      ctx.fillRect(58, 118, 28, 10);
+
+      // 標籤文字
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('大會單枚', 72, 178);
+      ctx.fillText('3.7V 鋰電池', 72, 196);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px ui-monospace, monospace';
+      ctx.fillText('(規則 6.2.1)', 72, 214);
+      ctx.restore();
+    }
+
+    function drawToggleSwitch(cx, cy, isOn, titleText, accentColor) {
+      ctx.save();
+      // 開關底座
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = isOn ? accentColor : '#475569';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(cx - 46, cy - 36, 92, 44, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // 撥動滑塊
+      ctx.fillStyle = isOn ? accentColor : '#334155';
+      ctx.beginPath();
+      ctx.roundRect(isOn ? cx + 4 : cx - 38, cy - 28, 34, 24, 5);
+      ctx.fill();
+
+      ctx.fillStyle = isOn ? '#060a12' : '#cbd5e1';
+      ctx.font = 'bold 11px ui-monospace, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(isOn ? 'ON' : 'OFF', isOn ? cx + 21 : cx - 21, cy - 12);
+
+      // 標題
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.fillText(titleText, cx, cy - 44);
+      ctx.restore();
+    }
+
+    function drawBoostModule() {
+      // HW-183 (MT3608) 2A 帶 Micro USB 升壓板 (x: 425~595, y: 135~275)
+      ctx.save();
+      // 藍色 PCB 板底
+      ctx.fillStyle = '#0c4a6e';
+      ctx.strokeStyle = state.faultType ? '#f43f5e' : '#38bdf8';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(425, 138, 170, 134, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // 左側 Micro USB 金屬插座裝飾
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(421, 188, 18, 34);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(425, 193, 10, 24);
+
+      // 中央功率電感 (220 貼片電感)
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(465, 182, 44, 44, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = 'bold 11px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('220', 487, 208);
+
+      // 右側藍色 3296 多圈電位器方塊與可旋轉銅螺絲
+      ctx.fillStyle = '#0284c7';
+      ctx.strokeStyle = '#bae6fd';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(524, 174, 42, 42);
+      ctx.strokeRect(524, 174, 42, 42);
+
+      // 黃銅調壓螺絲
+      const screwX = 545;
+      const screwY = 195;
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(screwX, screwY, 10, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 一字螺絲槽隨 potAngle 旋轉
+      ctx.save();
+      ctx.translate(screwX, screwY);
+      ctx.rotate(state.potAngle);
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-7, 0);
+      ctx.lineTo(7, 0);
+      ctx.stroke();
+      ctx.restore();
+
+      // 模組型號與輸出電壓即時標籤
+      ctx.fillStyle = '#e0f2fe';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('HW-183 (MT3608) 2A升壓板', 510, 128);
+
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 11px ui-monospace, monospace';
+      ctx.fillText(`設定: ${state.targetVout.toFixed(1)}V`, 545, 232);
+      ctx.restore();
+    }
+
+    function drawTurbineBlower(cx, cy, titleText, isSpinning, bladeAngle, accentColor) {
+      // 12V 5015/5020 蝸牛殼渦輪鼓風機 (Blower)
+      ctx.save();
+      // 蝸牛外殼主圓
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = isSpinning ? accentColor : '#64748b';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 切向扁平吹氣噴嘴 (向右吹出氣流)
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(cx + 12, cy - 42, 46, 22);
+      ctx.strokeRect(cx + 12, cy - 42, 46, 22);
+
+      // 內部進風口圓圈
+      ctx.fillStyle = '#090d16';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 旋轉離心葉輪
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(bladeAngle);
+      ctx.strokeStyle = isSpinning ? accentColor : '#475569';
+      ctx.lineWidth = 2.2;
+      for (let i = 0; i < 9; i++) {
+        ctx.rotate((Math.PI * 2) / 9);
+        ctx.beginPath();
+        ctx.moveTo(7, 0);
+        ctx.quadraticCurveTo(16, 6, 23, 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 中心軸帽
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 標籤
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(titleText, cx + 10, cy + 56);
+      ctx.restore();
+    }
+
+    function drawWiresAndPins() {
+      // 1. 繪製已連接導線
+      wires.forEach(w => {
+        const p1 = PINS.find(p => p.id === w.from);
+        const p2 = PINS.find(p => p.id === w.to);
+        const cx = (p1.x + p2.x) * 0.5;
+        const cy = Math.max(p1.y, p2.y) + 32;
+        const isHover = (hoverWireId === w.id);
+
+        ctx.save();
+        ctx.strokeStyle = isHover ? '#ffffff' : w.color;
+        ctx.lineWidth = isHover ? 4.5 : 3.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.quadraticCurveTo(cx, cy, p2.x, p2.y);
+        ctx.stroke();
+
+        // 若滑鼠懸停在導線上，顯示剪刀提示
+        if (isHover) {
+          const midX = 0.25 * p1.x + 0.5 * cx + 0.25 * p2.x;
+          const midY = 0.25 * p1.y + 0.5 * cy + 0.25 * p2.y;
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.arc(midX, midY, 11, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('✂', midX, midY + 4);
+        }
+        ctx.restore();
+      });
+
+      // 2. 若正在拉線，繪製跟隨滑鼠的虛線預覽
+      if (selectedPinId) {
+        const p1 = PINS.find(p => p.id === selectedPinId);
+        ctx.save();
+        ctx.setLineDash([6, 5]);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(mousePos.x, mousePos.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 3. 繪製所有焊盤接點圓環
+      PINS.forEach(p => {
+        const isSelected = (selectedPinId === p.id);
+        const isHovered = (hoverPinId === p.id);
+        const pinColor = p.polarity === '+' ? '#f43f5e' : '#94a3b8';
+
+        ctx.save();
+        if (isSelected || isHovered) {
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 15, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 外圈焊盤
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = isSelected ? '#38bdf8' : pinColor;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 中心錫點
+        ctx.fillStyle = pinColor;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 接點文字標籤
+        ctx.fillStyle = p.polarity === '+' ? '#fda4af' : '#cbd5e1';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = p.group === 'BOOST' && p.id.startsWith('VIN') ? 'left'
+                      : p.group === 'BOOST' && p.id.startsWith('OUT') ? 'right'
+                      : 'left';
+        const labelOffsetX = (p.group === 'BOOST' && p.id.startsWith('OUT')) ? -13 : 13;
+        ctx.fillText(p.label, p.x + labelOffsetX, p.y + 3.5);
+        ctx.restore();
+      });
+    }
+
+    function drawMeterProbes() {
+      // 根據萬用錶選擇的測量模式，將紅黑表筆畫到對應焊盤旁
+      let pPlus = PINS.find(p => p.id === 'OUT_P');
+      let pMinus = PINS.find(p => p.id === 'OUT_N');
+      if (state.meterProbe === 'VIN') {
+        pPlus = PINS.find(p => p.id === 'VIN_P');
+        pMinus = PINS.find(p => p.id === 'VIN_N');
+      } else if (state.meterProbe === 'BAT') {
+        pPlus = PINS.find(p => p.id === 'BAT_P');
+        pMinus = PINS.find(p => p.id === 'BAT_N');
+      }
+
+      ctx.save();
+      // 紅表筆 (+)
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(pPlus.x, pPlus.y - 6);
+      ctx.lineTo(pPlus.x - 16, pPlus.y - 34);
+      ctx.stroke();
+      ctx.fillStyle = '#ef4444';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.fillText('V+', pPlus.x - 24, pPlus.y - 37);
+
+      // 黑表筆 (-)
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(pMinus.x, pMinus.y + 6);
+      ctx.lineTo(pMinus.x - 16, pMinus.y + 34);
+      ctx.stroke();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText('COM', pMinus.x - 28, pMinus.y + 44);
+      ctx.restore();
+    }
+
+    function renderLoop(timestamp) {
+      const dt = 0.016;
+      if (state.liftSpinning) {
+        state.liftBladeAngle += (10 + state.voutActual * 1.8) * dt;
+        if (Math.random() < 0.45) {
+          particles.push({
+            kind: 'air',
+            x: 725,
+            y: 95 + (Math.random() - 0.5) * 14,
+            vx: 110 + state.voutActual * 8,
+            vy: (Math.random() - 0.5) * 18,
+            life: 1.0
+          });
+        }
+      }
+      if (state.thrustSpinning) {
+        state.thrustBladeAngle += (10 + state.voutActual * 1.8) * dt;
+        if (Math.random() < 0.45) {
+          particles.push({
+            kind: 'air',
+            x: 760,
+            y: 355 + (Math.random() - 0.5) * 14,
+            vx: 110 + state.voutActual * 8,
+            vy: (Math.random() - 0.5) * 18,
+            life: 1.0
+          });
+        }
+      }
+
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.width / dpr;
+      const h = canvas.height / dpr;
+      ctx.clearRect(0, 0, w, h);
+
+      const { scale, offsetX, offsetY } = getScaleTransform();
+      ctx.save();
+      ctx.translate(offsetX, offsetY);
+      ctx.scale(scale, scale);
+
+      // 工作台網格背景
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.35)';
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx <= BASE_W; gx += 30) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, BASE_H); ctx.stroke();
+      }
+      for (let gy = 0; gy <= BASE_H; gy += 30) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(BASE_W, gy); ctx.stroke();
+      }
+
+      // 繪製硬體模組
+      drawBattery();
+      drawToggleSwitch(295, 112, state.sw1On, '總電源開關 (SW1)', '#10b981');
+      drawBoostModule();
+      drawToggleSwitch(688, 276, state.sw2On, '推進獨立開關 (SW2)', '#38bdf8');
+      drawTurbineBlower(665, 130, '升力渦輪扇 (12V 5020)', state.liftSpinning, state.liftBladeAngle, '#34d399');
+      drawTurbineBlower(700, 390, '推進渦輪扇 (12V 5020)', state.thrustSpinning, state.thrustBladeAngle, '#38bdf8');
+
+      // 繪製導線、接點與萬用錶探針
+      drawWiresAndPins();
+      drawMeterProbes();
+
+      // 更新並繪製氣流與故障火花粒子
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt * (pt.kind === 'spark' ? 1.4 : 1.6);
+        if (pt.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        if (pt.kind === 'spark') {
+          ctx.fillStyle = `rgba(251, 191, 36, ${pt.life})`;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = `rgba(56, 189, 248, ${pt.life * 0.7})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(pt.x, pt.y);
+          ctx.lineTo(pt.x + 14, pt.y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      ctx.restore();
+      requestAnimationFrame(renderLoop);
+    }
+
+    window.onload = function () {
+      resizeCanvas();
+      evaluateCircuit();
+      updateUI();
+      requestAnimationFrame(renderLoop);
+    };
+  </script>
+</body>
+</html>

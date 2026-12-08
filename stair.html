@@ -1,0 +1,1701 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NS-SHAFT (極速落樓梯) - Retro Arcade</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Noto+Sans+TC:wght@700;900&display=swap');
+
+    :root {
+      --bg-outer: #111318;
+      --win-gray: #c0c0c0;
+      --win-light: #ffffff;
+      --win-dark: #808080;
+      --win-darker: #404040;
+      --panel-bg: #121212;
+      --gold: #f5d130;
+      --red-alert: #e63946;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-outer);
+      color: #f0f0f0;
+      font-family: 'Noto Sans TC', sans-serif;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Classic 90s Windows 95/98 Frame */
+    .win95-window {
+      background: var(--win-gray);
+      border-top: 2px solid var(--win-light);
+      border-left: 2px solid var(--win-light);
+      border-right: 2px solid var(--win-darker);
+      border-bottom: 2px solid var(--win-darker);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.85);
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      max-width: 720px;
+      height: 100%;
+      max-height: 100dvh;
+    }
+
+    @media (min-width: 640px) {
+      .win95-window {
+        height: auto;
+        max-height: 96dvh;
+        border-radius: 2px;
+      }
+    }
+
+    /* Classic Title Bar */
+    .win95-titlebar {
+      background: linear-gradient(90deg, #000080, #1084d0);
+      color: #ffffff;
+      padding: 4px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 11px;
+      letter-spacing: 0.5px;
+      flex-shrink: 0;
+    }
+
+    .win95-title-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .win95-icon {
+      width: 14px;
+      height: 14px;
+      background: #ffcc00;
+      border: 1px solid #000;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #000;
+      font-size: 9px;
+      font-weight: bold;
+    }
+
+    .win95-controls {
+      display: flex;
+      gap: 2px;
+    }
+
+    .win95-btn-mini {
+      width: 16px;
+      height: 14px;
+      background: var(--win-gray);
+      border-top: 1px solid var(--win-light);
+      border-left: 1px solid var(--win-light);
+      border-right: 1px solid var(--win-darker);
+      border-bottom: 1px solid var(--win-darker);
+      color: #000;
+      font-size: 9px;
+      line-height: 11px;
+      text-align: center;
+      font-family: sans-serif;
+      font-weight: bold;
+    }
+
+    /* Classic Menu Bar */
+    .win95-menubar {
+      background: var(--win-gray);
+      color: #000;
+      padding: 2px 8px;
+      font-size: 11px;
+      display: flex;
+      gap: 12px;
+      border-bottom: 1px solid var(--win-dark);
+      flex-shrink: 0;
+    }
+
+    .win95-menubar span u {
+      text-decoration: underline;
+    }
+
+    /* Main Game Container (Black textured background like NS-SHAFT) */
+    .game-body {
+      background: radial-gradient(circle at 30% 30%, #1d1d1d 0%, #0b0b0b 100%);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      gap: 8px;
+    }
+
+    @media (min-width: 600px) {
+      .game-body {
+        flex-direction: row;
+        padding: 12px;
+        gap: 14px;
+      }
+    }
+
+    /* Left Column: Top LIFE/Floor Header + Shaft Canvas */
+    .shaft-column {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      gap: 6px;
+    }
+
+    /* Top Status Bar inside Shaft Column */
+    .shaft-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 4px;
+      flex-shrink: 0;
+    }
+
+    .life-box {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .life-label {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 11px;
+      color: #e05a47;
+      text-shadow: 1px 1px 0 #000;
+      letter-spacing: 1px;
+      text-align: center;
+    }
+
+    .life-bar-frame {
+      display: flex;
+      gap: 2px;
+      background: #222;
+      padding: 2px;
+      border: 1px solid #666;
+    }
+
+    .life-seg {
+      width: 8px;
+      height: 12px;
+      background: #333;
+      transition: background 0.12s;
+    }
+
+    .life-seg.active {
+      background: linear-gradient(180deg, #fff176 0%, #fbc02d 60%, #f57f17 100%);
+      box-shadow: 0 0 4px rgba(251, 192, 45, 0.6);
+    }
+
+    .life-seg.danger {
+      background: linear-gradient(180deg, #ff8a80 0%, #e53935 70%, #b71c1c 100%);
+      box-shadow: 0 0 5px rgba(229, 57, 53, 0.8);
+    }
+
+    .floor-display {
+      font-family: 'Noto Sans TC', sans-serif;
+      font-weight: 900;
+      font-size: clamp(18px, 4.5vw, 25px);
+      color: #f7e26b;
+      text-shadow: 2px 2px 0 #000, -1px -1px 0 #4a3b00;
+      letter-spacing: 1px;
+      display: flex;
+      align-items: baseline;
+      gap: 2px;
+    }
+
+    .floor-digits {
+      font-family: 'Press Start 2P', monospace;
+      font-size: clamp(16px, 4vw, 22px);
+      color: #fff380;
+    }
+
+    /* Canvas Wrapper with Beveled Stone Frame */
+    .canvas-wrapper {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      border-top: 3px solid #555;
+      border-left: 3px solid #555;
+      border-right: 3px solid #bbb;
+      border-bottom: 3px solid #bbb;
+      background: #060b28;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+
+    /* Right HUD Panel (Desktop) / Compact Strip (Mobile) */
+    .hud-panel {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 6px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid #333;
+      flex-shrink: 0;
+    }
+
+    @media (min-width: 600px) {
+      .hud-panel {
+        width: 195px;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 12px 10px;
+        background: transparent;
+        border: none;
+      }
+    }
+
+    .brand-block {
+      text-align: center;
+    }
+
+    .brand-title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: clamp(12px, 2.5vw, 16px);
+      font-style: italic;
+      color: #d8d8d8;
+      text-shadow: 2px 2px 0 #000;
+      letter-spacing: 0.5px;
+      margin: 0;
+    }
+
+    .brand-sub {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 7px;
+      color: #9e9e9e;
+      margin-top: 4px;
+      letter-spacing: 0.5px;
+    }
+
+    .stats-block {
+      display: flex;
+      flex-direction: row;
+      gap: 12px;
+      align-items: center;
+    }
+
+    @media (min-width: 600px) {
+      .stats-block {
+        flex-direction: column;
+        gap: 14px;
+        width: 100%;
+        margin-top: 10px;
+      }
+    }
+
+    .stat-group {
+      text-align: center;
+    }
+
+    .stat-label {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 8px;
+      color: #bdbdbd;
+      margin-bottom: 4px;
+    }
+
+    .diff-selector {
+      display: flex;
+      gap: 3px;
+      justify-content: center;
+    }
+
+    .diff-btn {
+      background: #252525;
+      color: #aaa;
+      border: 1px solid #555;
+      padding: 4px 6px;
+      font-size: 10px;
+      font-weight: bold;
+      cursor: pointer;
+      border-radius: 2px;
+      transition: all 0.1s;
+    }
+
+    .diff-btn.active {
+      background: #f5d130;
+      color: #111;
+      border-color: #fff;
+      box-shadow: 0 0 6px rgba(245, 209, 48, 0.5);
+    }
+
+    .record-value {
+      font-family: 'Noto Sans TC', sans-serif;
+      font-weight: 900;
+      font-size: 13px;
+      color: #f0f0f0;
+      text-shadow: 1px 1px 0 #000;
+    }
+
+    /* Classic Circular/Arcade Action Buttons (Pause, Abort, Sound) */
+    .action-buttons {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    @media (min-width: 600px) {
+      .action-buttons {
+        flex-direction: column;
+        gap: 12px;
+        margin-bottom: 6px;
+      }
+    }
+
+    .retro-icon-btn {
+      background: transparent;
+      border: none;
+      color: #e0e0e0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      padding: 4px;
+      transition: transform 0.1s, color 0.15s;
+    }
+
+    .retro-icon-btn:hover {
+      color: #f5d130;
+    }
+
+    .retro-icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    .retro-icon-circle {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: #262626;
+      border: 2px solid #999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.6);
+    }
+
+    .retro-icon-label {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 7px;
+      letter-spacing: 0.5px;
+    }
+
+    /* Mobile Touch Controls Bar */
+    .mobile-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 6px 8px 10px;
+      background: #181818;
+      border-top: 1px solid #333;
+      flex-shrink: 0;
+    }
+
+    @media (min-width: 768px) and (pointer: fine) {
+      .mobile-controls {
+        display: none;
+      }
+    }
+
+    .touch-pad-btn {
+      background: linear-gradient(180deg, #3a3a3a 0%, #222222 100%);
+      border-top: 2px solid #666;
+      border-left: 2px solid #666;
+      border-right: 2px solid #111;
+      border-bottom: 2px solid #111;
+      border-radius: 8px;
+      color: #f5d130;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 16px;
+      padding: 14px 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .touch-pad-btn.pressed {
+      background: linear-gradient(180deg, #222222 0%, #333333 100%);
+      border-top: 2px solid #111;
+      border-left: 2px solid #111;
+      border-right: 2px solid #555;
+      border-bottom: 2px solid #555;
+      transform: translateY(1px);
+      color: #fff;
+    }
+
+    /* Overlays (Start Screen, Pause Screen, Game Over Screen) */
+    .overlay-screen {
+      position: absolute;
+      inset: 0;
+      background: rgba(6, 10, 30, 0.88);
+      backdrop-filter: blur(2px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      text-align: center;
+      z-index: 20;
+    }
+
+    .overlay-screen.hidden {
+      display: none;
+    }
+
+    .overlay-title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: clamp(16px, 4vw, 22px);
+      color: #f5d130;
+      text-shadow: 2px 2px 0 #000;
+      margin-bottom: 6px;
+    }
+
+    .overlay-subtitle {
+      font-size: 13px;
+      color: #90caf9;
+      margin-bottom: 12px;
+      font-weight: bold;
+    }
+
+    .legend-grid {
+      background: rgba(0, 0, 0, 0.65);
+      border: 1px solid #445;
+      border-radius: 6px;
+      padding: 10px 12px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 7px;
+      width: 100%;
+      max-width: 310px;
+      margin-bottom: 14px;
+      text-align: left;
+      font-size: 11px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #e0e0e0;
+    }
+
+    .legend-swatch {
+      width: 34px;
+      height: 10px;
+      border-radius: 2px;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .swatch-normal {
+      background: linear-gradient(180deg, #90caf9, #1e88e5);
+      border: 1px solid #bbdefb;
+    }
+    .swatch-spike {
+      background: #78909c;
+      border-top: 3px dashed #eceff1;
+    }
+    .swatch-conveyor {
+      background: repeating-linear-gradient(90deg, #cfd8dc 0px, #cfd8dc 5px, #546e7a 5px, #546e7a 10px);
+      border-radius: 5px;
+      border: 1px solid #fff;
+    }
+    .swatch-spring {
+      background: linear-gradient(180deg, #ff7043, #d84315);
+      border-top: 2px solid #ffccbc;
+    }
+    .swatch-fragile {
+      background: repeating-linear-gradient(45deg, #d7ccc8, #d7ccc8 4px, #8d6e63 4px, #8d6e63 8px);
+      border: 1px solid #bcaaa4;
+    }
+
+    .start-cta-btn {
+      background: linear-gradient(180deg, #ffeb3b 0%, #fbc02d 100%);
+      color: #111;
+      border: 2px solid #fff;
+      border-radius: 6px;
+      padding: 12px 26px;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 13px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #b28900, 0 6px 15px rgba(0, 0, 0, 0.7);
+      transition: transform 0.1s;
+    }
+
+    .start-cta-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #b28900;
+    }
+
+    .new-record-badge {
+      background: #e63946;
+      color: #fff;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 9px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      margin-bottom: 8px;
+      animation: pulseBadge 0.8s infinite alternate;
+    }
+
+    @keyframes pulseBadge {
+      from { transform: scale(1); }
+      to { transform: scale(1.07); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="win95-window">
+    <!-- Classic 90s Windows Title Bar -->
+    <div class="win95-titlebar">
+      <div class="win95-title-left">
+        <span class="win95-icon">▼</span>
+        <span>NS-SHAFT</span>
+      </div>
+      <div class="win95-controls">
+        <div class="win95-btn-mini">_</div>
+        <div class="win95-btn-mini">□</div>
+        <div class="win95-btn-mini">×</div>
+      </div>
+    </div>
+
+    <!-- Classic Japanese Menu Bar -->
+    <div class="win95-menubar">
+      <span>ファイル(<u>F</u>)</span>
+      <span>難易度(<u>D</u>)</span>
+      <span>オプション(<u>O</u>)</span>
+      <span>ヘルプ(<u>H</u>)</span>
+    </div>
+
+    <!-- Main Game Area -->
+    <div class="game-body">
+      <!-- Left Column: LIFE/Depth + Canvas -->
+      <div class="shaft-column">
+        <div class="shaft-topbar">
+          <!-- 12-Segment LIFE Meter -->
+          <div class="life-box">
+            <div class="life-label">LIFE</div>
+            <div class="life-bar-frame" id="lifeBar"></div>
+          </div>
+
+          <!-- Depth Counter -->
+          <div class="floor-display">
+            <span>地下</span>
+            <span class="floor-digits" id="floorDigits">0001</span>
+            <span>階</span>
+          </div>
+        </div>
+
+        <!-- Game Viewport -->
+        <div class="canvas-wrapper" id="canvasWrapper">
+          <canvas id="gameCanvas"></canvas>
+
+          <!-- Start Screen Overlay -->
+          <div class="overlay-screen" id="startOverlay">
+            <div class="overlay-title">NS-SHAFT</div>
+            <div class="overlay-subtitle">極速落樓梯 • 地下深淵挑戰</div>
+            <div class="legend-grid">
+              <div class="legend-item">
+                <div class="legend-swatch swatch-normal"></div>
+                <span><b>一般石階</b>：安全著陸，回復 1 點生命</span>
+              </div>
+              <div class="legend-item">
+                <div class="legend-swatch swatch-spike"></div>
+                <span><b>尖刺陷阱</b>：踩中扣 4 點生命！</span>
+              </div>
+              <div class="legend-item">
+                <div class="legend-swatch swatch-conveyor"></div>
+                <span><b>輸送帶</b>：自動向左或向右推動角色</span>
+              </div>
+              <div class="legend-item">
+                <div class="legend-swatch swatch-spring"></div>
+                <span><b>彈簧跳板</b>：高高彈起（小心頂部尖刺！）</span>
+              </div>
+              <div class="legend-item">
+                <div class="legend-swatch swatch-fragile"></div>
+                <span><b>翻轉脆板</b>：踩上後瞬間翻落塌陷</span>
+              </div>
+            </div>
+            <button class="start-cta-btn" id="startBtn">START GAME</button>
+          </div>
+
+          <!-- Pause Overlay -->
+          <div class="overlay-screen hidden" id="pauseOverlay">
+            <div class="overlay-title">PAUSED</div>
+            <div class="overlay-subtitle">遊戲暫停中</div>
+            <button class="start-cta-btn" id="resumeBtn">RESUME</button>
+          </div>
+
+          <!-- Game Over Overlay -->
+          <div class="overlay-screen hidden" id="gameOverOverlay">
+            <div class="new-record-badge hidden" id="newRecordBadge">NEW RECORD!</div>
+            <div class="overlay-title" style="color: #ff5252;">GAME OVER</div>
+            <div class="overlay-subtitle" id="finalFloorText">最終深度：地下 0001 階</div>
+            <button class="start-cta-btn" id="retryBtn">PLAY AGAIN</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right / Bottom HUD Panel -->
+      <div class="hud-panel">
+        <div class="brand-block">
+          <h1 class="brand-title">NS-SHAFT</h1>
+          <div class="brand-sub">NAGI-P SOFT</div>
+        </div>
+
+        <div class="stats-block">
+          <div class="stat-group">
+            <div class="stat-label">DIFFICULTY</div>
+            <div class="diff-selector">
+              <button class="diff-btn" data-diff="easy">かんたん</button>
+              <button class="diff-btn active" data-diff="normal">ふつう</button>
+              <button class="diff-btn" data-diff="hard">むずい</button>
+            </div>
+          </div>
+
+          <div class="stat-group">
+            <div class="stat-label">RECORD</div>
+            <div class="record-value" id="recordText">地下0001階</div>
+          </div>
+        </div>
+
+        <div class="action-buttons">
+          <button class="retro-icon-btn" id="pauseBtn" title="暫停 (P)">
+            <div class="retro-icon-circle">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M6 5h4v14H6zm8 0h4v14h-4z"/>
+              </svg>
+            </div>
+            <span class="retro-icon-label">PAUSE</span>
+          </button>
+
+          <button class="retro-icon-btn" id="abortBtn" title="重新開始 (R)">
+            <div class="retro-icon-circle">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/>
+              </svg>
+            </div>
+            <span class="retro-icon-label">ABORT</span>
+          </button>
+
+          <button class="retro-icon-btn" id="muteBtn" title="音效開關 (M)">
+            <div class="retro-icon-circle" id="muteIconWrap">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+              </svg>
+            </div>
+            <span class="retro-icon-label" id="muteLabel">SOUND</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile Touch Pad -->
+    <div class="mobile-controls">
+      <button class="touch-pad-btn" id="btnLeft">◀ LEFT</button>
+      <button class="touch-pad-btn" id="btnRight">RIGHT ▶</button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * NS-SHAFT (極速落樓梯) - Faithful Retro Arcade Engine
+     */
+    (function () {
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const wrapper = document.getElementById('canvasWrapper');
+
+      // UI Elements
+      const lifeBarEl = document.getElementById('lifeBar');
+      const floorDigitsEl = document.getElementById('floorDigits');
+      const recordTextEl = document.getElementById('recordText');
+      const startOverlay = document.getElementById('startOverlay');
+      const pauseOverlay = document.getElementById('pauseOverlay');
+      const gameOverOverlay = document.getElementById('gameOverOverlay');
+      const finalFloorText = document.getElementById('finalFloorText');
+      const newRecordBadge = document.getElementById('newRecordBadge');
+
+      const startBtn = document.getElementById('startBtn');
+      const resumeBtn = document.getElementById('resumeBtn');
+      const retryBtn = document.getElementById('retryBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const abortBtn = document.getElementById('abortBtn');
+      const muteBtn = document.getElementById('muteBtn');
+      const muteLabel = document.getElementById('muteLabel');
+      const muteIconWrap = document.getElementById('muteIconWrap');
+      const diffButtons = document.querySelectorAll('.diff-btn');
+      const btnLeft = document.getElementById('btnLeft');
+      const btnRight = document.getElementById('btnRight');
+
+      // Logical Game Coordinates (400 x 460 classic ratio)
+      const GAME_W = 400;
+      const GAME_H = 460;
+      const WALL_W = 18;
+      const CEILING_H = 18;
+      const MAX_LIFE = 12;
+
+      // Build 12 LIFE segments
+      const lifeSegments = [];
+      for (let i = 0; i < MAX_LIFE; i++) {
+        const seg = document.createElement('div');
+        seg.className = 'life-seg active';
+        lifeBarEl.appendChild(seg);
+        lifeSegments.push(seg);
+      }
+
+      // Retro Web Audio Synthesizer (Zero external files)
+      class RetroAudio {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+        }
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        }
+        playTone(freq, type, duration, vol = 0.14, slideFreq = null) {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideFreq) {
+            osc.frequency.exponentialRampToValueAtTime(slideFreq, now + duration);
+          }
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration);
+        }
+        landNormal() {
+          this.playTone(320, 'square', 0.08, 0.1, 480);
+        }
+        spring() {
+          this.playTone(220, 'triangle', 0.24, 0.18, 760);
+        }
+        conveyor() {
+          this.playTone(140, 'sawtooth', 0.05, 0.05, 160);
+        }
+        fragile() {
+          this.playTone(280, 'square', 0.14, 0.12, 110);
+        }
+        damage() {
+          this.playTone(160, 'sawtooth', 0.28, 0.22, 55);
+          setTimeout(() => this.playTone(120, 'square', 0.2, 0.18, 45), 60);
+        }
+        floorMilestone() {
+          this.playTone(523.25, 'square', 0.09, 0.1);
+          setTimeout(() => this.playTone(659.25, 'square', 0.09, 0.1), 80);
+          setTimeout(() => this.playTone(783.99, 'square', 0.16, 0.12), 160);
+        }
+        gameOver() {
+          const notes = [392, 349.23, 329.63, 261.63];
+          notes.forEach((n, idx) => {
+            setTimeout(() => this.playTone(n, 'sawtooth', 0.22, 0.16, n * 0.85), idx * 160);
+          });
+        }
+      }
+
+      const audio = new RetroAudio();
+
+      // Difficulty configurations
+      const DIFFICULTY_CONFIG = {
+        easy:   { baseSpeed: 1.15, maxSpeed: 2.7, speedScale: 0.012, spikeChance: 0.12 },
+        normal: { baseSpeed: 1.50, maxSpeed: 3.5, speedScale: 0.018, spikeChance: 0.20 },
+        hard:   { baseSpeed: 1.95, maxSpeed: 4.4, speedScale: 0.025, spikeChance: 0.28 }
+      };
+
+      // Game State
+      let state = 'START'; // START, PLAYING, PAUSED, GAMEOVER
+      let difficulty = 'normal';
+      let records = { easy: 1, normal: 1, hard: 1 };
+      try {
+        const saved = localStorage.getItem('ns_shaft_records_v1');
+        if (saved) records = { ...records, ...JSON.parse(saved) };
+      } catch (e) {}
+
+      let life = MAX_LIFE;
+      let scrollDistance = 0;
+      let currentFloor = 1;
+      let lastMilestone = 1;
+      let screenShake = 0;
+      let conveyorTick = 0;
+
+      // Pre-rendered Cave Background Pattern for authentic 90s rocky texture
+      const caveCanvas = document.createElement('canvas');
+      caveCanvas.width = GAME_W;
+      caveCanvas.height = GAME_H;
+      (function generateCaveTexture() {
+        const cctx = caveCanvas.getContext('2d');
+        cctx.fillStyle = '#070f3b';
+        cctx.fillRect(0, 0, GAME_W, GAME_H);
+
+        // Rocky dark-blue relief patches matching classic NS-SHAFT
+        const patches = [
+          [40, 50, 48], [160, 40, 55], [310, 70, 52],
+          [90, 140, 62], [240, 160, 58], [340, 210, 46],
+          [60, 260, 54], [190, 290, 64], [300, 330, 52],
+          [110, 390, 58], [250, 420, 60], [45, 430, 42]
+        ];
+        patches.forEach(([x, y, r]) => {
+          const grad = cctx.createRadialGradient(x - r * 0.25, y - r * 0.25, r * 0.1, x, y, r);
+          grad.addColorStop(0, '#13267a');
+          grad.addColorStop(0.55, '#0b1752');
+          grad.addColorStop(1, 'rgba(7, 15, 59, 0)');
+          cctx.fillStyle = grad;
+          cctx.beginPath();
+          cctx.arc(x, y, r, 0, Math.PI * 2);
+          cctx.fill();
+        });
+
+        // Subtle pixel grain
+        for (let i = 0; i < 900; i++) {
+          const px = (i * 73) % GAME_W;
+          const py = (i * 137) % GAME_H;
+          cctx.fillStyle = i % 2 === 0 ? 'rgba(35, 65, 175, 0.22)' : 'rgba(2, 5, 25, 0.35)';
+          cctx.fillRect(px, py, 2, 2);
+        }
+      })();
+
+      // Player Object
+      const player = {
+        x: GAME_W / 2 - 11,
+        y: 120,
+        w: 22,
+        h: 26,
+        vx: 0,
+        vy: 0,
+        facing: 1,
+        walkFrame: 0,
+        grounded: false,
+        onPlatform: null,
+        invulnTimer: 0
+      };
+
+      // Input State
+      const keys = { left: false, right: false };
+
+      // Platforms Array
+      let platforms = [];
+      let nextPlatformY = 160;
+      const PLAT_W = 86;
+      const PLAT_H = 14;
+      const PLAT_GAP_Y = 66;
+
+      // Floating particles for damage / spring / crumble
+      let particles = [];
+
+      function spawnParticles(x, y, color, count = 8) {
+        for (let i = 0; i < count; i++) {
+          particles.push({
+            x,
+            y,
+            vx: (Math.random() - 0.5) * 4.5,
+            vy: (Math.random() - 0.8) * 4.5,
+            life: 20 + Math.random() * 14,
+            color
+          });
+        }
+      }
+
+      function updateLifeUI() {
+        for (let i = 0; i < MAX_LIFE; i++) {
+          const seg = lifeSegments[i];
+          seg.className = 'life-seg';
+          if (i < life) {
+            seg.classList.add(life <= 3 ? 'danger' : 'active');
+          }
+        }
+      }
+
+      function updateRecordUI() {
+        const best = records[difficulty] || 1;
+        recordTextEl.textContent = `地下${String(best).padStart(4, '0')}階`;
+      }
+
+      function pickPlatformType(floor) {
+        const cfg = DIFFICULTY_CONFIG[difficulty];
+        const r = Math.random();
+        const spikeRate = Math.min(0.36, cfg.spikeChance + floor * 0.0012);
+
+        if (r < spikeRate) return 'spike';
+        if (r < spikeRate + 0.18) return Math.random() < 0.5 ? 'conveyor_left' : 'conveyor_right';
+        if (r < spikeRate + 0.34) return 'spring';
+        if (r < spikeRate + 0.50) return 'fragile';
+        return 'normal';
+      }
+
+      function createPlatform(y, forcedType = null) {
+        const minX = WALL_W + 6;
+        const maxX = GAME_W - WALL_W - PLAT_W - 6;
+        const x = minX + Math.random() * (maxX - minX);
+        const type = forcedType || pickPlatformType(currentFloor);
+        return {
+          x,
+          y,
+          w: PLAT_W,
+          h: PLAT_H,
+          type,
+          visited: false,
+          flipTimer: 0,
+          flipped: false,
+          springCompress: 0
+        };
+      }
+
+      function resetGame() {
+        life = MAX_LIFE;
+        scrollDistance = 0;
+        currentFloor = 1;
+        lastMilestone = 1;
+        screenShake = 0;
+        particles = [];
+        platforms = [];
+
+        // Create initial platforms so player starts safely
+        const startPlat = {
+          x: GAME_W / 2 - PLAT_W / 2,
+          y: 230,
+          w: PLAT_W,
+          h: PLAT_H,
+          type: 'normal',
+          visited: true,
+          flipTimer: 0,
+          flipped: false,
+          springCompress: 0
+        };
+        platforms.push(startPlat);
+
+        // Populate platforms below
+        let y = 230 + PLAT_GAP_Y;
+        while (y < GAME_H + 100) {
+          platforms.push(createPlatform(y, y < 320 ? 'normal' : null));
+          y += PLAT_GAP_Y;
+        }
+        nextPlatformY = y;
+
+        // Place player above starting platform
+        player.x = startPlat.x + startPlat.w / 2 - player.w / 2;
+        player.y = startPlat.y - player.h;
+        player.vx = 0;
+        player.vy = 0;
+        player.facing = 1;
+        player.grounded = true;
+        player.onPlatform = startPlat;
+        player.invulnTimer = 0;
+
+        updateLifeUI();
+        floorDigitsEl.textContent = '0001';
+        updateRecordUI();
+      }
+
+      function damagePlayer(amount) {
+        if (player.invulnTimer > 0) return;
+        life = Math.max(0, life - amount);
+        player.invulnTimer = 55; // ~0.9s invulnerability frames
+        screenShake = 10;
+        updateLifeUI();
+        audio.damage();
+        spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#ff5252', 14);
+
+        if (life <= 0) {
+          triggerGameOver();
+        }
+      }
+
+      function triggerGameOver() {
+        state = 'GAMEOVER';
+        audio.gameOver();
+        const prevBest = records[difficulty] || 1;
+        if (currentFloor > prevBest) {
+          records[difficulty] = currentFloor;
+          try {
+            localStorage.setItem('ns_shaft_records_v1', JSON.stringify(records));
+          } catch (e) {}
+          newRecordBadge.classList.remove('hidden');
+        } else {
+          newRecordBadge.classList.add('hidden');
+        }
+        updateRecordUI();
+        finalFloorText.textContent = `最終深度：地下 ${String(currentFloor).padStart(4, '0')} 階`;
+        gameOverOverlay.classList.remove('hidden');
+      }
+
+      function update() {
+        if (state !== 'PLAYING') return;
+
+        conveyorTick = (conveyorTick + 1) % 1000;
+        if (screenShake > 0) screenShake--;
+        if (player.invulnTimer > 0) player.invulnTimer--;
+
+        // Calculate upward scroll speed based on floor & difficulty
+        const cfg = DIFFICULTY_CONFIG[difficulty];
+        const scrollSpeed = Math.min(cfg.maxSpeed, cfg.baseSpeed + (currentFloor - 1) * cfg.speedScale);
+
+        scrollDistance += scrollSpeed;
+        // Every 330px scrolled = 1 underground floor
+        currentFloor = Math.floor(scrollDistance / 330) + 1;
+        floorDigitsEl.textContent = String(currentFloor).padStart(4, '0');
+
+        if (currentFloor > lastMilestone && currentFloor % 10 === 0) {
+          lastMilestone = currentFloor;
+          audio.floorMilestone();
+        }
+
+        // Scroll platforms upward
+        for (let i = platforms.length - 1; i >= 0; i--) {
+          const p = platforms[i];
+          p.y -= scrollSpeed;
+
+          if (p.springCompress > 0) {
+            p.springCompress = Math.max(0, p.springCompress - 0.15);
+          }
+
+          if (p.type === 'fragile' && p.flipTimer > 0 && !p.flipped) {
+            p.flipTimer++;
+            if (p.flipTimer >= 16) {
+              p.flipped = true;
+              audio.fragile();
+              spawnParticles(p.x + p.w / 2, p.y + 6, '#d7ccc8', 8);
+              if (player.onPlatform === p) {
+                player.grounded = false;
+                player.onPlatform = null;
+              }
+            }
+          }
+
+          if (p.y + p.h < -30) {
+            platforms.splice(i, 1);
+          }
+        }
+
+        // Spawn new platforms at the bottom
+        nextPlatformY -= scrollSpeed;
+        while (nextPlatformY < GAME_H + 60) {
+          platforms.push(createPlatform(nextPlatformY));
+          nextPlatformY += PLAT_GAP_Y;
+        }
+
+        // Horizontal Movement
+        const moveSpeed = 3.55;
+        let moveDir = 0;
+        if (keys.left) moveDir -= 1;
+        if (keys.right) moveDir += 1;
+
+        player.vx = moveDir * moveSpeed;
+        if (moveDir !== 0) {
+          player.facing = moveDir;
+          player.walkFrame += 0.25;
+        } else {
+          player.walkFrame = 0;
+        }
+
+        // Conveyor push if standing on conveyor belt
+        if (player.grounded && player.onPlatform) {
+          const plat = player.onPlatform;
+          if (plat.type === 'conveyor_left') {
+            player.x -= 1.65;
+            if (conveyorTick % 18 === 0) audio.conveyor();
+          } else if (plat.type === 'conveyor_right') {
+            player.x += 1.65;
+            if (conveyorTick % 18 === 0) audio.conveyor();
+          }
+        }
+
+        player.x += player.vx;
+
+        // Clamp against left and right stone walls
+        if (player.x < WALL_W) {
+          player.x = WALL_W;
+        } else if (player.x + player.w > GAME_W - WALL_W) {
+          player.x = GAME_W - WALL_W - player.w;
+        }
+
+        // Vertical Physics & Platform Landing
+        const prevBottom = player.y + player.h;
+
+        if (player.grounded && player.onPlatform) {
+          const plat = player.onPlatform;
+          // Check if player walked off the horizontal bounds of the platform
+          const stillOver = (player.x + player.w - 4 > plat.x) && (player.x + 4 < plat.x + plat.w);
+          if (!stillOver || plat.flipped || plat.y < CEILING_H) {
+            player.grounded = false;
+            player.onPlatform = null;
+          } else {
+            player.y = plat.y - player.h;
+            player.vy = 0;
+          }
+        }
+
+        if (!player.grounded) {
+          player.vy = Math.min(8.5, player.vy + 0.36); // Gravity
+          player.y += player.vy;
+          const newBottom = player.y + player.h;
+
+          // Check landing on any solid platform when falling downward
+          if (player.vy >= 0) {
+            for (const plat of platforms) {
+              if (plat.flipped) continue;
+              const horizOverlap = (player.x + player.w - 4 > plat.x) && (player.x + 4 < plat.x + plat.w);
+              if (horizOverlap && prevBottom <= plat.y + 6 && newBottom >= plat.y) {
+                player.y = plat.y - player.h;
+
+                if (plat.type === 'spring') {
+                  player.vy = -8.6;
+                  player.grounded = false;
+                  player.onPlatform = null;
+                  plat.springCompress = 1;
+                  audio.spring();
+                  spawnParticles(plat.x + plat.w / 2, plat.y, '#ffab91', 6);
+                } else {
+                  player.vy = 0;
+                  player.grounded = true;
+                  player.onPlatform = plat;
+
+                  if (plat.type === 'spike') {
+                    damagePlayer(4);
+                  } else {
+                    if (!plat.visited) {
+                      plat.visited = true;
+                      if (life < MAX_LIFE) {
+                        life = Math.min(MAX_LIFE, life + 1);
+                        updateLifeUI();
+                      }
+                      audio.landNormal();
+                    }
+                    if (plat.type === 'fragile' && plat.flipTimer === 0) {
+                      plat.flipTimer = 1;
+                    }
+                  }
+                }
+                break;
+              }
+            }
+          }
+        }
+
+        // Ceiling Spikes Check (Top of Shaft)
+        if (player.y <= CEILING_H) {
+          player.y = CEILING_H + 2;
+          player.grounded = false;
+          player.onPlatform = null;
+          player.vy = 2.6; // Knock player downward off the platform
+          damagePlayer(5);
+        }
+
+        // Bottom Abyss Check (Instant Game Over)
+        if (player.y > GAME_H) {
+          life = 0;
+          updateLifeUI();
+          triggerGameOver();
+        }
+
+        // Update particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx;
+          pt.y += pt.vy;
+          pt.vy += 0.18;
+          pt.life--;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+      }
+
+      // Rendering Functions
+      function drawStoneWalls() {
+        const brickH = 22;
+        const offset = Math.floor(scrollDistance) % brickH;
+
+        for (let y = -brickH - offset; y < GAME_H + brickH; y += brickH) {
+          // Left Wall Brick
+          drawSingleBrick(0, y, WALL_W, brickH);
+          // Right Wall Brick
+          drawSingleBrick(GAME_W - WALL_W, y, WALL_W, brickH);
+        }
+      }
+
+      function drawSingleBrick(x, y, w, h) {
+        ctx.fillStyle = '#5c768d';
+        ctx.fillRect(x, y, w, h);
+        // Highlight top & left
+        ctx.fillStyle = '#9fb6c9';
+        ctx.fillRect(x, y, w, 2);
+        ctx.fillRect(x, y, 2, h);
+        // Shadow bottom & right
+        ctx.fillStyle = '#2d3e4e';
+        ctx.fillRect(x, y + h - 2, w, 2);
+        ctx.fillRect(x + w - 2, y, 2, h);
+        // Inner stone detail
+        ctx.fillStyle = '#475e73';
+        ctx.fillRect(x + 4, y + 4, w - 8, h - 8);
+      }
+
+      function drawCeilingSpikes() {
+        // Metallic top bar
+        ctx.fillStyle = '#78909c';
+        ctx.fillRect(WALL_W, 0, GAME_W - WALL_W * 2, 5);
+
+        const spikeW = 14;
+        for (let x = WALL_W; x < GAME_W - WALL_W - 4; x += spikeW) {
+          // Left half of metallic tooth (light)
+          ctx.fillStyle = '#eceff1';
+          ctx.beginPath();
+          ctx.moveTo(x, 4);
+          ctx.lineTo(x + spikeW / 2, CEILING_H + 3);
+          ctx.lineTo(x + spikeW / 2, 4);
+          ctx.closePath();
+          ctx.fill();
+
+          // Right half of metallic tooth (shaded)
+          ctx.fillStyle = '#90a4ae';
+          ctx.beginPath();
+          ctx.moveTo(x + spikeW / 2, 4);
+          ctx.lineTo(x + spikeW / 2, CEILING_H + 3);
+          ctx.lineTo(x + spikeW, 4);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      function drawPlatform(p) {
+        const { x, y, w, h, type } = p;
+
+        if (type === 'normal') {
+          // Classic icy-blue/steel beveled block
+          ctx.fillStyle = '#4a77a8';
+          ctx.fillRect(x, y, w, h);
+          ctx.fillStyle = '#a3d5ff';
+          ctx.fillRect(x, y, w, 3);
+          ctx.fillRect(x, y, 3, h);
+          ctx.fillStyle = '#1f3b5c';
+          ctx.fillRect(x, y + h - 3, w, 3);
+          ctx.fillRect(x + w - 3, y, 3, h);
+          // Subtle inner bolts
+          ctx.fillStyle = '#cbe7ff';
+          ctx.fillRect(x + 6, y + 5, 3, 3);
+          ctx.fillRect(x + w - 9, y + 5, 3, 3);
+        }
+        else if (type === 'spike') {
+          // Base metal bar
+          const baseY = y + 6;
+          ctx.fillStyle = '#607d8b';
+          ctx.fillRect(x, baseY, w, h - 6);
+          ctx.fillStyle = '#b0bec5';
+          ctx.fillRect(x, baseY, w, 2);
+
+          // Upward sharp spikes
+          const toothW = 10;
+          for (let sx = x + 3; sx < x + w - 6; sx += toothW) {
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(sx, baseY);
+            ctx.lineTo(sx + toothW / 2, y - 4);
+            ctx.lineTo(sx + toothW / 2, baseY);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#90a4ae';
+            ctx.beginPath();
+            ctx.moveTo(sx + toothW / 2, baseY);
+            ctx.lineTo(sx + toothW / 2, y - 4);
+            ctx.lineTo(sx + toothW, baseY);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+        else if (type === 'conveyor_left' || type === 'conveyor_right') {
+          // Rounded silver belt track
+          const r = h / 2;
+          ctx.fillStyle = '#b0bec5';
+          ctx.beginPath();
+          ctx.roundRect(x, y, w, h, r);
+          ctx.fill();
+
+          ctx.strokeStyle = '#eceff1';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          // Inner dark track
+          ctx.fillStyle = '#263238';
+          ctx.beginPath();
+          ctx.roundRect(x + 4, y + 3, w - 8, h - 6, r - 2);
+          ctx.fill();
+
+          // Animated directional chevrons / treads
+          const dir = type === 'conveyor_right' ? 1 : -1;
+          const shift = ((conveyorTick * 1.4 * dir) % 14 + 14) % 14;
+          ctx.fillStyle = '#ffd54f';
+          for (let tx = x + 8 + shift; tx < x + w - 10; tx += 14) {
+            ctx.beginPath();
+            if (dir === 1) {
+              ctx.moveTo(tx - 3, y + 4);
+              ctx.lineTo(tx + 2, y + h / 2);
+              ctx.lineTo(tx - 3, y + h - 4);
+            } else {
+              ctx.moveTo(tx + 3, y + 4);
+              ctx.lineTo(tx - 2, y + h / 2);
+              ctx.lineTo(tx + 3, y + h - 4);
+            }
+            ctx.fill();
+          }
+        }
+        else if (type === 'spring') {
+          const compressOffset = Math.round(p.springCompress * 5);
+          // Bottom base plate
+          ctx.fillStyle = '#bf360c';
+          ctx.fillRect(x + 4, y + h - 4, w - 8, 4);
+          // Coil spring zig-zag
+          ctx.strokeStyle = '#ffd54f';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(x + 14, y + h - 4);
+          ctx.lineTo(x + w - 14, y + 6 + compressOffset / 2);
+          ctx.lineTo(x + 14, y + 3 + compressOffset);
+          ctx.stroke();
+          // Top bounce pad
+          ctx.fillStyle = '#ff7043';
+          ctx.fillRect(x, y + compressOffset, w, 5);
+          ctx.fillStyle = '#ffccbc';
+          ctx.fillRect(x, y + compressOffset, w, 2);
+        }
+        else if (type === 'fragile') {
+          ctx.save();
+          if (p.flipped) {
+            // Vertical flipped thin state
+            ctx.fillStyle = '#8d6e63';
+            ctx.fillRect(x + 4, y + 2, w - 8, 3);
+          } else {
+            // Tilting wooden/sandstone slab
+            if (p.flipTimer > 0) {
+              ctx.translate(x + w / 2, y + h / 2);
+              ctx.rotate((p.flipTimer / 16) * 0.55);
+              ctx.translate(-(x + w / 2), -(y + h / 2));
+            }
+            ctx.fillStyle = '#a1887f';
+            ctx.fillRect(x, y, w, h);
+            ctx.fillStyle = '#d7ccc8';
+            ctx.fillRect(x, y, w, 2);
+            // Crack lines
+            ctx.strokeStyle = '#4e342e';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(x + w * 0.35, y);
+            ctx.lineTo(x + w * 0.42, y + h * 0.6);
+            ctx.moveTo(x + w * 0.68, y + h);
+            ctx.lineTo(x + w * 0.62, y + h * 0.4);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      function drawPlayer() {
+        // Blink during invulnerability frames
+        if (player.invulnTimer > 0 && Math.floor(player.invulnTimer / 4) % 2 === 0) {
+          return;
+        }
+
+        const x = Math.round(player.x);
+        const y = Math.round(player.y);
+
+        ctx.save();
+        // Flip horizontally based on facing direction
+        if (player.facing === -1) {
+          ctx.translate(x + player.w / 2, 0);
+          ctx.scale(-1, 1);
+          ctx.translate(-(x + player.w / 2), 0);
+        }
+
+        // Cute 90s NS-SHAFT Explorer Sprite (White/Yellow Cap, Red/Yellow Tunic, Blue Shoes)
+        // Cap dome
+        ctx.fillStyle = '#fff59d';
+        ctx.fillRect(x + 4, y, 13, 5);
+        // Cap visor
+        ctx.fillStyle = '#fbc02d';
+        ctx.fillRect(x + 4, y + 4, 16, 2);
+
+        // Face
+        ctx.fillStyle = '#ffcc80';
+        ctx.fillRect(x + 5, y + 6, 12, 7);
+        // Eye
+        ctx.fillStyle = '#111';
+        ctx.fillRect(x + 13, y + 8, 2, 3);
+
+        // Shirt / Tunic
+        ctx.fillStyle = '#e53935';
+        ctx.fillRect(x + 5, y + 13, 12, 7);
+        // Yellow belt/scarf detail
+        ctx.fillStyle = '#ffeb3b';
+        ctx.fillRect(x + 5, y + 13, 12, 2);
+
+        // Animated Arms & Legs
+        const step = Math.sin(player.walkFrame * 2.5);
+        const legOffset = player.grounded ? Math.round(step * 3) : 2;
+
+        // Arm
+        ctx.fillStyle = '#ffcc80';
+        ctx.fillRect(x + 9 - legOffset, y + 14, 4, 5);
+
+        // Legs & Shoes
+        ctx.fillStyle = '#1e88e5';
+        ctx.fillRect(x + 5 + legOffset, y + 20, 5, 6);
+        ctx.fillRect(x + 12 - legOffset, y + 20, 5, 6);
+
+        ctx.restore();
+      }
+
+      function render() {
+        ctx.save();
+        if (screenShake > 0) {
+          const sx = (Math.random() - 0.5) * screenShake;
+          const sy = (Math.random() - 0.5) * screenShake;
+          ctx.translate(sx, sy);
+        }
+
+        // 1. Scrolling Dark Blue Cave Background
+        const bgOffset = Math.floor(scrollDistance * 0.45) % GAME_H;
+        ctx.drawImage(caveCanvas, 0, -bgOffset);
+        ctx.drawImage(caveCanvas, 0, GAME_H - bgOffset);
+
+        // 2. Platforms
+        for (const p of platforms) {
+          drawPlatform(p);
+        }
+
+        // 3. Stone Brick Side Walls & Top Metal Spikes
+        drawStoneWalls();
+        drawCeilingSpikes();
+
+        // 4. Player Character
+        drawPlayer();
+
+        // 5. Particles
+        for (const pt of particles) {
+          ctx.fillStyle = pt.color;
+          ctx.fillRect(pt.x, pt.y, 3, 3);
+        }
+
+        ctx.restore();
+      }
+
+      // Responsive Canvas Sizing (maintaining crisp logical resolution)
+      function resizeCanvas() {
+        const rect = wrapper.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = GAME_W * dpr;
+        canvas.height = GAME_H * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        render();
+      }
+
+      // Main Animation Loop
+      function gameLoop() {
+        update();
+        render();
+        requestAnimationFrame(gameLoop);
+      }
+
+      // Controls & Event Listeners
+      function startGame() {
+        audio.init();
+        startOverlay.classList.add('hidden');
+        pauseOverlay.classList.add('hidden');
+        gameOverOverlay.classList.add('hidden');
+        resetGame();
+        state = 'PLAYING';
+      }
+
+      function togglePause() {
+        if (state === 'PLAYING') {
+          state = 'PAUSED';
+          pauseOverlay.classList.remove('hidden');
+        } else if (state === 'PAUSED') {
+          state = 'PLAYING';
+          pauseOverlay.classList.add('hidden');
+        }
+      }
+
+      function abortToMenu() {
+        state = 'START';
+        pauseOverlay.classList.add('hidden');
+        gameOverOverlay.classList.add('hidden');
+        startOverlay.classList.remove('hidden');
+        resetGame();
+      }
+
+      function toggleMute() {
+        audio.muted = !audio.muted;
+        muteLabel.textContent = audio.muted ? 'MUTED' : 'SOUND';
+        muteIconWrap.innerHTML = audio.muted
+          ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="#ff5252"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>`
+          : `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>`;
+      }
+
+      startBtn.addEventListener('click', startGame);
+      resumeBtn.addEventListener('click', togglePause);
+      retryBtn.addEventListener('click', startGame);
+      pauseBtn.addEventListener('click', togglePause);
+      abortBtn.addEventListener('click', abortToMenu);
+      muteBtn.addEventListener('click', toggleMute);
+
+      // Difficulty buttons
+      diffButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          diffButtons.forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          difficulty = btn.dataset.diff;
+          updateRecordUI();
+          if (state === 'PLAYING' || state === 'PAUSED') {
+            startGame();
+          }
+        });
+      });
+
+      // Keyboard Controls
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+          keys.left = true;
+          btnLeft.classList.add('pressed');
+        }
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+          keys.right = true;
+          btnRight.classList.add('pressed');
+        }
+        if (e.code === 'KeyP') {
+          togglePause();
+        }
+        if (e.code === 'KeyM') {
+          toggleMute();
+        }
+        if (e.code === 'Space' || e.code === 'Enter') {
+          if (state === 'START' || state === 'GAMEOVER') {
+            startGame();
+          } else if (state === 'PAUSED') {
+            togglePause();
+          }
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+          keys.left = false;
+          btnLeft.classList.remove('pressed');
+        }
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+          keys.right = false;
+          btnRight.classList.remove('pressed');
+        }
+      });
+
+      // Touch & Pointer Controls for Mobile Buttons
+      function bindTouchButton(el, dirKey) {
+        const press = (e) => {
+          e.preventDefault();
+          audio.init();
+          keys[dirKey] = true;
+          el.classList.add('pressed');
+        };
+        const release = (e) => {
+          e.preventDefault();
+          keys[dirKey] = false;
+          el.classList.remove('pressed');
+        };
+        el.addEventListener('touchstart', press, { passive: false });
+        el.addEventListener('touchend', release, { passive: false });
+        el.addEventListener('touchcancel', release, { passive: false });
+        el.addEventListener('mousedown', press);
+        el.addEventListener('mouseup', release);
+        el.addEventListener('mouseleave', release);
+      }
+
+      bindTouchButton(btnLeft, 'left');
+      bindTouchButton(btnRight, 'right');
+
+      // Also support direct left/right half touch on canvas for effortless thumb play
+      canvas.addEventListener('touchstart', (e) => {
+        if (state !== 'PLAYING') return;
+        e.preventDefault();
+        audio.init();
+        const rect = canvas.getBoundingClientRect();
+        const touchX = e.touches[0].clientX - rect.left;
+        if (touchX < rect.width / 2) {
+          keys.left = true;
+          keys.right = false;
+          btnLeft.classList.add('pressed');
+          btnRight.classList.remove('pressed');
+        } else {
+          keys.right = true;
+          keys.left = false;
+          btnRight.classList.add('pressed');
+          btnLeft.classList.remove('pressed');
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        keys.left = false;
+        keys.right = false;
+        btnLeft.classList.remove('pressed');
+        btnRight.classList.remove('pressed');
+      }, { passive: false });
+
+      window.addEventListener('resize', resizeCanvas);
+
+      window.onload = function () {
+        resetGame();
+        resizeCanvas();
+        requestAnimationFrame(gameLoop);
+      };
+    })();
+  </script>
+</body>
+</html>
